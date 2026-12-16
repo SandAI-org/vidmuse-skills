@@ -29,7 +29,7 @@ The server listens on `127.0.0.1` by default. A non-loopback `--host` is an expl
 |---|---|
 | Get current profile | `vidmuse profile get` |
 | Get subscription plans (code, name, interval) | `vidmuse plan get` |
-| Get available credits (`availableCredits`) | `vidmuse credits get` |
+| Get account credit balances and batch details excluding `AGENT_CHAT` | `vidmuse credits get` |
 | Get a Thread's credit usage summary | `vidmuse credits thread <threadId> -o json` |
 | Interactive browser login | `vidmuse login` |
 | Headless/device login | `vidmuse login --device` |
@@ -38,6 +38,12 @@ The server listens on `127.0.0.1` by default. A non-loopback `--host` is an expl
 | Logout and clear local session | `vidmuse logout` |
 
 ## Models
+
+Every video request requires both `model_name` and `generation_type`.
+
+1. Run `vidmuse model list --video -o json`. Check each model's `capabilities` and `options.supported_params` for the mode and inputs you need. Copy the selected entry's `name` into `model_name`.
+2. Set the top-level `generation_type` (for example, `reference_to_video`). In the selected model's `options.required_params`, look up that mode and include every field listed. If `options.required_one_of_params` lists groups for the mode, include at least one field from each group.
+3. Pass the complete JSON object as one argument to `--param`. The examples use Bash/zsh quoting. Replace the example media URLs with your own URLs or local file paths.
 
 | Task | Command |
 |---|---|
@@ -49,13 +55,13 @@ The server listens on `127.0.0.1` by default. A non-loopback `--host` is an expl
 | Filter by model name prefix | `vidmuse model list --model kling` |
 | Search display name or model name | `vidmuse model list --search pro` |
 | Run image model | `vidmuse model run --param '{"model_name":"<modelName>","prompt":"A sunrise"}'` |
-| Run video with reference images | `vidmuse model run --param '{"model_name":"<modelName>","prompt":"Camera pushes in","elements":[{"reference_image_urls":["https://cdn.example.org/reference.png"]}]}'` |
-| Run video with a frontal image | `vidmuse model run --param '{"model_name":"<modelName>","prompt":"Animate the character","elements":[{"frontal_image_url":"https://cdn.example.org/character.png"}]}'` |
-| Run video with a reference video | `vidmuse model run --param '{"model_name":"<modelName>","prompt":"Follow this motion","elements":[{"video_url":"https://cdn.example.org/reference.mp4"}]}'` |
-| Run video with audio | `vidmuse model run --param '{"model_name":"<modelName>","prompt":"Avatar speaking","audios":[{"url":"https://cdn.example.org/voice.wav"}]}'` |
+| Run video with a reference image | `vidmuse model run --param '{"model_name":"seedance-2.5","generation_type":"reference_to_video","prompt":"Camera pushes in","elements":[{"reference_image_urls":["https://cdn.example.org/reference.png"]}]}'` |
+| Use a frontal image as a character reference | `vidmuse model run --param '{"model_name":"seedance-2.5","generation_type":"reference_to_video","prompt":"Animate the character","elements":[{"frontal_image_url":"https://cdn.example.org/character.png"}]}'` |
+| Run video with a reference video | `vidmuse model run --param '{"model_name":"kling-v4-reference-to-video","generation_type":"reference_to_video","prompt":"Follow this motion","elements":[{"video_url":"https://cdn.example.org/reference.mp4"}]}'` |
+| Animate an avatar image with speech audio | `vidmuse model run --param '{"model_name":"fal-ai/kling-video/ai-avatar/v2/pro","generation_type":"avatar","image_urls":["https://cdn.example.org/character.png"],"audios":[{"url":"https://cdn.example.org/voice.wav"}]}'` |
 | Run audio model | `vidmuse model run --param '{"model_name":"<modelName>","prompt":"Warm cinematic music"}'` |
 | Run subtitle alignment | `vidmuse model run --param '{"model_name":"doubao_speech/audio_text_alignment","prompt":"subtitle transcript","files":["/users/42/audio.wav"]}'` |
-| Submit a media model asynchronously | `vidmuse model run --async --param '{"model_name":"<modelName>","prompt":"A sunrise"}'` |
+| Submit a text-to-video request asynchronously | `vidmuse model run --async --param '{"model_name":"kling-v4-text-and-frame-to-video","generation_type":"text_to_video","prompt":"A sunrise"}'` |
 | Query an asynchronous task result | `vidmuse model result <taskId>` |
 | Analyze music | `vidmuse tool run analyze_music --param '{"audio_path":"./music.mp3"}'` |
 
@@ -65,7 +71,7 @@ Notes:
 - `--search` performs fuzzy matching against display names and model names.
 - `model run` requires `--param`; the value must be a JSON object containing `model_name`. Image, audio, and video models also accept `--async`.
 - `--param` is the complete Aion Manager request. Use canonical snake_case fields and model-specific nested structures directly.
-- Public media URLs pass through unchanged. Local paths in `files`, image URL fields, audio URL fields, and video element fields are uploaded before the request. ATA `files[]` entries use the returned `savedPath`; other media inputs use the returned `downloadUrl`.
+- Public media URLs pass through unchanged. For local paths in `files[]` and image, audio, or video fields (including nested elements), Agent Runner passes shared paths and copies container-local files into the current Thread. On user computers, the CLI uploads the files. The CLI sends the returned `savedPath` in the original field. Manager resolves uploaded media references to regional CDN URLs. ASR and ATA read `files[]` by path.
 - The CLI does not infer or remap `prompt`, `elements`, or `generation_type`.
 - cli-server resolves the enabled model configuration from `model_name` and infers whether the request is video, image, audio, or ATA text.
 - Each video `elements` entry must follow the Aion schema and select its own supported reference mode, such as `reference_image_urls`, `frontal_image_url`, or `video_url`.
